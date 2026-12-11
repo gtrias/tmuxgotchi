@@ -263,3 +263,81 @@ fn derive_project_name(cwd: &str) -> String {
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_else(|| cwd.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session() -> PiSession {
+        PiSession {
+            session_id: "s".into(),
+            project_name: "p".into(),
+            branch: None,
+            git_dirty: None,
+            git_staged: None,
+            cwd: "/x".into(),
+            tmux_session: "t".into(),
+            tmux_pane: "%1".into(),
+            model: None,
+            think_level: None,
+            context_pct: None,
+            context_window: None,
+            cache_in: None,
+            is_subagent: false,
+            has_lsp: false,
+            has_cron: false,
+            has_heartbeat: false,
+            status: SessionStatus::New,
+            pid: 1,
+            last_activity: None,
+            total_cost: None,
+            jsonl_path: PathBuf::new(),
+            last_file_size: 0,
+            last_total_tokens: 0,
+        }
+    }
+
+    #[test]
+    fn status_labels() {
+        assert_eq!(SessionStatus::New.label(), "New");
+        assert_eq!(SessionStatus::Working.label(), "Working");
+        assert_eq!(SessionStatus::Idle.label(), "Idle");
+        assert_eq!(SessionStatus::Input.label(), "Input");
+    }
+
+    #[test]
+    fn context_display_needs_both_percentage_and_window() {
+        let mut s = session();
+        assert_eq!(s.context_display(), "—");
+        s.context_pct = Some(42.4);
+        assert_eq!(s.context_display(), "—");
+        s.context_window = Some("200k".into());
+        assert_eq!(s.context_display(), "42%/200k");
+        s.context_pct = None;
+        assert_eq!(s.context_display(), "—");
+    }
+
+    #[test]
+    fn cost_display_shows_dollars_only_for_positive_cost() {
+        let mut s = session();
+        assert_eq!(s.cost_display(), "—");
+        s.total_cost = Some(0.0);
+        assert_eq!(s.cost_display(), "—");
+        s.total_cost = Some(1.236);
+        assert_eq!(s.cost_display(), "$1.24");
+    }
+
+    #[test]
+    fn model_display_names_the_model_and_appends_a_non_off_think_level() {
+        let mut s = session();
+        assert_eq!(s.model_display(), "—");
+        s.model = Some("claude-opus-4-6".into());
+        assert_eq!(s.model_display(), "Opus 4.6");
+        s.think_level = Some("off".into());
+        assert_eq!(s.model_display(), "Opus 4.6");
+        s.think_level = Some("high".into());
+        assert_eq!(s.model_display(), "Opus 4.6 (high)");
+        s.model = None;
+        assert_eq!(s.model_display(), "—");
+    }
+}
